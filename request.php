@@ -62,6 +62,21 @@ function getId()
 }
 
 /**
+ * Ambil ?search= dari URL untuk pencarian nama / NIM.
+ * Hasilnya null kalau parameter tidak dikirim atau isinya kosong.
+ */
+function getSearch()
+{
+    if (!isset($_GET["search"])) {
+        return null;
+    }
+
+    $search = trim((string) $_GET["search"]);
+
+    return $search === "" ? null : $search;
+}
+
+/**
  * Wajib ada ?id= (dipakai untuk PUT dan DELETE).
  */
 function requireId()

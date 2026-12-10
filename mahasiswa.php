@@ -4,6 +4,7 @@
  * URL : /uts/api/mahasiswa.php
  *
  * GET    /api/mahasiswa.php          -> semua mahasiswa (LEFT JOIN jurusan)
+ * GET    /api/mahasiswa.php?search=x -> cari mahasiswa berdasarkan nama / NIM
  * GET    /api/mahasiswa.php?id=1     -> detail satu mahasiswa
  * POST   /api/mahasiswa.php          -> tambah mahasiswa  (body JSON: nama, nim, jurusan_id)
  * PUT    /api/mahasiswa.php?id=1     -> ubah mahasiswa    (body JSON: field yang diubah)
@@ -23,10 +24,10 @@ const SELECT_MAHASISWA = "SELECT m.id, m.nama, m.nim, m.jurusan_id, j.nama_jurus
 switch ($_SERVER["REQUEST_METHOD"]) {
     case "GET":
         $id = getId();
-        if ($id === null) {
-            listMahasiswa($koneksi);
+        if ($id !== null) {
+            showMahasiswa($koneksi, $id);
         }
-        showMahasiswa($koneksi, $id);
+        listMahasiswa($koneksi, getSearch());
 
     case "POST":
         createMahasiswa($koneksi);
@@ -55,9 +56,19 @@ function findMahasiswa($koneksi, $id)
     return $row ?: null;
 }
 
-function listMahasiswa($koneksi)
+function listMahasiswa($koneksi, $search = null)
 {
-    $stmt = mysqli_prepare($koneksi, SELECT_MAHASISWA . " ORDER BY m.id DESC");
+    if ($search === null) {
+        $stmt = mysqli_prepare($koneksi, SELECT_MAHASISWA . " ORDER BY m.id DESC");
+    } else {
+        $stmt = mysqli_prepare(
+            $koneksi,
+            SELECT_MAHASISWA . " WHERE m.nama LIKE ? OR m.nim LIKE ? ORDER BY m.id DESC"
+        );
+        $keyword = "%" . $search . "%";
+        mysqli_stmt_bind_param($stmt, "ss", $keyword, $keyword);
+    }
+
     if (!$stmt || !mysqli_stmt_execute($stmt)) {
         sendResponse(false, "query gagal: " . mysqli_error($koneksi), null, 500);
     }
@@ -98,7 +109,7 @@ function readJurusanId($koneksi, $input)
     mysqli_stmt_close($stmt);
 
     if (!$ada) {
-        sendResponse(false, "Validasi gagal", ["jurusan_id" => "jurusan dengan id $jurusanId tidak ditemukan"], 422);
+        sendResponse(false, "jurusan_id $jurusanId tidak ditemukan", null, 404);
     }
 
     return $jurusanId;
